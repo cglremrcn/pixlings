@@ -76,9 +76,9 @@ describe('the new species', () => {
     expect(SPECIES.filter(s => s.rarity === 'legendary').map(s => s.id)).toEqual(['dragon'])
   })
 
-  test('every species × mood × hat × shiny × facing stays on the canvas', { timeoutMs: LONG }, () => {
+  for (const real of SPECIES) test(`the ${real.id} in every mood × hat × shiny × facing stays on the canvas`, { timeoutMs: LONG }, () => {
     const problems: string[] = []
-    for (const real of SPECIES) {
+    {
       const p = probe(real)
       for (const isFlipped of [false, true]) {
         const art = isFlipped ? mirror(p) : p

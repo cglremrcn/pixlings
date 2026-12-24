@@ -25,6 +25,7 @@ const BAND = {
   component: 'AbovePrompt',
   props: {
     hasSurvey: false,
+    isCollapsed: false,
     isWorking: false,
     maxRows: 20,
     bodyColumns: 110,
@@ -48,6 +49,7 @@ const host = (on: On, stored?: unknown) => {
     ran.push({ argv: e.argv, init: e.init })
     return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
+  on('command.list', () => ({ value: [] }) as never)
   on('command.register', ($, e) => ({ value: { command: e.name } }))
   on('ui.toast', ($, e) => {
     toasts.push(e.text)
@@ -209,7 +211,7 @@ describe('the band', () => {
     on('classic.StopFailure', () => ({}))
     on('prompt.submit', ($, e) => {
       submitted.push(e.text)
-      return { value: { text: e.text } } as never
+      return { text: e.text } as never
     })
     await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
     await clock.advance(10_000)

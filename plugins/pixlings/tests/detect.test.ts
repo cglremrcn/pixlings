@@ -156,9 +156,9 @@ describe('risky commands', () => {
   })
 
   test('thousands of tiny commands stay linear', () => {
-    // Each simple command costs a few microseconds in the test runtime; this guards the scaling.
-    expect(fastest('a | '.repeat(2_500)) < 25).toBe(true)
-    expect(fastest('a;'.repeat(5_000)) < 25).toBe(true)
+    // Four times the commands may take some four times as long, never sixteen: the ratio holds on a
+    // busy machine, where a number of milliseconds does not.
+    for (const one of ['a | ', 'a;']) expect([one, fastest(one.repeat(8_000)) < 9 * Math.max(fastest(one.repeat(2_000)), 0.5)]).toEqual([one, true])
   })
 })
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+### New
+
+- **Take in your December buddy.** `/pixling adopt snow goose Thruppence` gives the pixling its name and, where there is one like it, its body. You type them because Claude Code works a December buddy's name and looks out from your account and keeps them in no file. `/pixling adopt` alone still brings the April one back by itself.
+
+### Changed
+
+- `/buddy` is Claude Code's own again while its Buddy is in season. Pixlings takes the name only when nothing else holds it, so the built-in picker opens as it should. `/pixling` works either way.
+- Tested on Claude Code 2.1.358.
+
 ## 0.3.0
 
 ### New

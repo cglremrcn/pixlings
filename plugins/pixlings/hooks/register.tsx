@@ -6,7 +6,7 @@ import type { PixlingsPersona } from '../types'
 import { award, BADGES, countDay, earnedBadges, localDate, recapLine, touchDay } from './lib/badges.ts'
 import { baseMood, holdFor, moodNow, PRIORITY, react, speak } from './lib/brain.ts'
 import type { Bubble, Held } from './lib/brain.ts'
-import { adopt, companionOf, configPath, speciesNamed } from './lib/buddy.ts'
+import { adopt, adoptWords, collectionPath, companionOf, configPath, hasWinterBuddy, isBuddySeason } from './lib/buddy.ts'
 import type { Companion } from './lib/buddy.ts'
 import { CARD_BG, CARD_SCALE, renderCard, shareText } from './lib/card.ts'
 import { CANVAS_W, HATCH_MS, MINI_LEAVE_MS, MINI_POOF_MS, miniTint, renderFrame, renderHatch, renderSilhouette, samePixels, SPRITE_X, SQUAD_CAP, squadWidth } from './lib/canvas.ts'
@@ -1337,12 +1337,24 @@ export const register: Register = (on, options) => {
     await $.command.register({
       name: 'pixling',
       description: 'Your pixling: card, pet, name, wear, dex, hatch, adopt your old /buddy, room, off/on',
-      argumentHint: '[pet | name <name> | wear <item> | dex | hatch | adopt [species] | room | off | on | help]',
+      argumentHint: '[pet | name <name> | wear <item> | dex | hatch | adopt [species] [name] | room | off | on | help]',
     })
-    // The old /buddy's name; a session where the engine refuses it still has /pixling.
-    await $.command
-      .register({ name: 'buddy', description: 'Your pixling, under the old /buddy name: card, pet, off, on', argumentHint: '[pet | off | on]' })
-      .catch(() => undefined)
+    // The /buddy name is Claude Code's own while its Buddy is in season. Out of season it is taken only
+    // once the built-in mods have had time to register one and none has; /pixling is there either way.
+    isBuddyOurs = false
+    $.clock.after(BUDDY_WAIT_MS, () => {
+      void (async () => {
+        try {
+          if (isBuddySeason(now())) return
+          const taken = (await $.command.list()).some(c => c.name === 'buddy' && c.plugin !== 'pixlings')
+          if (taken) return
+          await $.command.register({ name: 'buddy', description: 'Your pixling, under the old /buddy name: card, pet, off, on', argumentHint: '[pet | off | on]' })
+          isBuddyOurs = true
+        } catch {
+          // Refused (headless, a cloud session): /pixling it is.
+        }
+      })()
+    })
     buddyIo = {
       setPersona: async value => {
         await update($, personaAtom, () => value)
@@ -1750,6 +1762,9 @@ export const register: Register = (on, options) => {
   }
 
   let buddyIo: BuddyIo | null = null
+  /** Whether `/buddy` runs this pixling, not the Buddy Claude Code ships in season. */
+  let isBuddyOurs = false
+  const BUDDY_WAIT_MS = 2000
   /** Sent away with `/pixling off`: no band, sound, voice, toast, notification or auto-continue. */
   let isAway = false
   let shownPersona: PixlingsPersona | undefined
@@ -1833,13 +1848,35 @@ export const register: Register = (on, options) => {
     'Like any command’s output, this reply is part of the conversation Claude reads.',
   ].join(' ')
 
+  const WINTER_HOW =
+    'For a December buddy, tell me who it is: Claude Code works its name and looks out from your account and keeps them in no file. Type them as /buddy shows them, like `/pixling adopt snow goose Thruppence`.'
+
+  /** A Buddy the person described: its name and, when a pixling has one like it, its body. Reads nothing. */
+  const adoptTyped = async (port: AdoptIo, was: Pixling, name: string, chosen: Species | null, noBodyFor: string | null): Promise<{ text: string }> => {
+    const yes = `Welcome ${name}`
+    const no = `Keep ${was.name} as is`
+    const body = chosen ? ` and becomes a ${chosen.name}` : noBodyFor ? ` and keeps its own body, as no pixling is a ${noBodyFor} yet` : ''
+    let answer = no
+    try {
+      answer = await port.ask(`${was.name} takes the name ${name}${body}; its personality, level, stats, badges, streak, tics and dex are kept. Go ahead?`, [yes, no])
+    } catch {
+      return { text: 'Nothing changed.' }
+    }
+    if (answer !== yes) return { text: `Nothing changed. ${was.name} stays as is.` }
+    const before = pixling ?? was
+    pixling = adopt(before, { name, personality: null, hatchedAt: null }, chosen ?? undefined)
+    persist()
+    await publishView()
+    if (pixling.species !== before.species) port.redraw()
+    await express({ mood: 'celebrate', priority: PRIORITY.celebrate, holdMs: 3500, line: 'buddyBack', slots: { name }, sound: 'levelup' })
+    return { text: `${name} the ${species().name} moved in, and stays after Claude Code's Buddy leaves. ♥` }
+  }
+
   const adoptBuddy = async (port: AdoptIo, arg: string): Promise<{ text: string }> => {
     const was = pixling
     if (!was) return { text: 'Your egg has not hatched yet.' }
-    const chosen = arg ? speciesNamed(arg) : null
-    if (arg && !chosen) {
-      return { text: `No species called "${arg}". Choose one of ${SPECIES.map(s => s.id).join(', ')}, or leave it out to keep ${was.name}'s body.` }
-    }
+    const { species: chosen, name: typed, noBodyFor } = adoptWords(arg)
+    if (typed) return adoptTyped(port, was, typed, chosen, noBodyFor)
     const isWindows = platform === 'windows' || (await port.os()) === 'Windows_NT'
     const home = isWindows
       ? (await port.userProfile()) || (await port.home())
@@ -1853,9 +1890,15 @@ export const register: Register = (on, options) => {
     }
     const found = read.companion
     if (!found) {
+      const isWinter = await port
+        .read(collectionPath(home ?? '', configDir, isWindows))
+        .then(hasWinterBuddy)
+        .catch(() => false)
+      if (isWinter) return { text: [`You hatched a Winter buddy.`, WINTER_HOW, `${was.name} is here meanwhile. ♥`].join('\n') }
       return {
         text: [
           'No old /buddy companion to bring back.',
+          WINTER_HOW,
           `I looked in ${path} for the "companion" entry Claude Code's /buddy kept there (its name, personality and hatch date), and found none.`,
           `${was.name} is here, though. ♥`,
           LOCAL_NOTE,
@@ -1924,10 +1967,11 @@ export const register: Register = (on, options) => {
     '/pixling dex — the species you have hatched',
     '/pixling hatch — release it and hatch a new egg (level and stats reset; badges, streak and dex stay)',
     '/pixling adopt [species] — bring back your old /buddy: its name, personality and days together (read locally)',
+    '/pixling adopt <species> <name> — take in a December buddy, by the name /buddy shows',
     '/pixling room — open its room',
     '/pixling off — send it away: no band, sound, voice, toasts or auto-continue (stats still count)',
     '/pixling on — bring it back',
-    '/buddy, /buddy pet, /buddy off, /buddy on — the same, under the old name',
+    '/buddy, /buddy pet, /buddy off, /buddy on — the same, while Claude Code has no /buddy of its own',
     'Sound, voice, AI quips, the band, vitals, the cache warning and guard, the heckle and auto-continue are in /config.',
   ].join('\n')
   const BUDDY_HELP = [
@@ -2105,7 +2149,8 @@ export const register: Register = (on, options) => {
   })
 
   // The old /buddy's own words lead to the same places.
-  on('command.run', { command: 'buddy' }, async ($, e) => {
+  on('command.run', { command: 'buddy' }, async ($, e, next) => {
+    if (!isBuddyOurs) return next(e)
     if (!pixling) return { text: 'Your egg has not hatched yet.' }
     const sub = e.args.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
     switch (sub) {
@@ -2308,6 +2353,7 @@ export const register: Register = (on, options) => {
     const p = pixling
     const subs = e.props.command === 'buddy' ? ['', 'card'] : ['', 'card', 'dex']
     if (!p || e.props.isErrored || !subs.includes(sub)) return next(e)
+    if (e.props.command === 'buddy' && !isBuddyOurs) return next(e)
     // Sent away: the card and the dex are the engine's plain line until it is called back.
     if ((await read($, roomAway)) === true) return next(e)
     const s = species()

@@ -3,7 +3,7 @@ import type { TestBody } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { test } from './kit.ts'
-import { adopt, cleanName, companionOf, configPath, epochMs, speciesNamed } from '../hooks/lib/buddy.ts'
+import { adopt, adoptWords, cleanName, collectionPath, companionOf, configPath, epochMs, hasWinterBuddy, isBuddySeason, speciesNamed } from '../hooks/lib/buddy.ts'
 import { oneLine, personaFor, personasOf, TEMPLATE_MAX } from '../hooks/lib/persona.ts'
 import { daysTogether, hatchPixling, mergeSave, rehatch, revive } from '../hooks/lib/progress.ts'
 import type { Pixling } from '../hooks/lib/progress.ts'
@@ -78,6 +78,8 @@ type HostOptions = {
   refuse?: string
   /** A host process's standard output, by its argv. */
   stdout?: (argv: readonly string[]) => string
+  /** The slash commands other mods already hold. */
+  commands?: readonly { name: string; plugin: string }[]
   /** What `$.model.complete` resolves; a throw rejects it. */
   reply?: () => Reply
 }
@@ -125,6 +127,7 @@ const host = (on: On, o: HostOptions = {}) => {
     if (!o.reply) throw new Error('no model in this test')
     return { value: o.reply() } as never
   })
+  on('command.list', () => ({ value: o.commands ?? [] }) as never)
   on('command.register', ($, e) => {
     registered.push(e.name)
     return { value: { command: e.name } }
@@ -147,7 +150,7 @@ const host = (on: On, o: HostOptions = {}) => {
   on('turn.complete', () => ({ text: '' }))
   on('prompt.submit', ($, e) => {
     submitted.push(e.text)
-    return (e.origin?.kind === 'plugin' ? { value: { text: e.text } } : { text: e.text }) as never
+    return { text: e.text } as never
   })
   on('classic.StopFailure', () => ({}))
   on('classic.Notification', () => ({}))
@@ -433,7 +436,7 @@ describe('/pixling adopt', () => {
     await $.session.start(START)
     await clock.advance(3000)
     await $.command.run({ command: 'pixling', args: 'adopt' } as never)
-    expect(reads).toEqual(['D:\\cfg\\.claude.json'])
+    expect(reads).toEqual(['D:\\cfg\\.claude.json', 'D:\\cfg\\cc-plugin-buddy\\buddies.json'])
   })
 
   test('nothing found: a friendly word on what was looked for, and no dialog', async ($, on) => {
@@ -465,14 +468,11 @@ describe('/pixling adopt', () => {
     expect(saved.adoptedFrom).toBeNull()
   })
 
-  test('a species may be chosen; an unknown one is refused before anything is read', async ($, on) => {
-    const { clock, db, reads } = host(on, { stored: DUCK, read: () => CONFIG })
+  test('a species may be chosen for the old companion', async ($, on) => {
+    const { clock, db } = host(on, { stored: DUCK, read: () => CONFIG })
     answering(on, 'Bring Pebblet back')
     await $.session.start(START)
     await clock.advance(3000)
-    const bad = await $.command.run({ command: 'pixling', args: 'adopt phoenix' } as never)
-    expect(bad.text).toContain('No species called "phoenix"')
-    expect(reads).toEqual([])
     await $.command.run({ command: 'pixling', args: 'adopt Cat' } as never)
     // Twice: harmless.
     await $.command.run({ command: 'pixling', args: 'adopt cat' } as never)
@@ -482,6 +482,90 @@ describe('/pixling adopt', () => {
     expect(saved.name).toBe('Pebblet')
     expect(saved.badges).toEqual(expect.objectContaining(DUCK.badges))
     expect(saved.dex).toEqual(['duck', 'owl', 'cat'])
+  })
+})
+
+const COLLECTION_PATH = 'C:\\Users\\tester\\.claude\\cc-plugin-buddy\\buddies.json'
+const collection = (hatches: object): string => JSON.stringify({ accounts: { 'acc-123': { hatches, active: 'winter-2026', april: { seed: 42, hadCompanion: true } } }, hints: {} })
+
+describe('a December buddy', () => {
+  test('species, name, or both; a two-word one too, and one no pixling looks like', () => {
+    const words = (s: string) => {
+      const w = adoptWords(s)
+      return [w.species?.id ?? null, w.name, w.noBodyFor]
+    }
+    expect(words('')).toEqual([null, null, null])
+    expect(words('Cat')).toEqual(['cat', null, null])
+    expect(words('goose Thruppence')).toEqual(['goose', 'Thruppence', null])
+    expect(words('Snow Goose Thruppence')).toEqual(['goose', 'Thruppence', null])
+    expect(words('arctic fox Sir Frost')).toEqual([null, 'Sir Frost', 'arctic fox'])
+    expect(words('Thruppence')).toEqual([null, 'Thruppence', null])
+  })
+
+  test('the collection tells only that one was hatched', () => {
+    expect(hasWinterBuddy(collection({ 'winter-2026': {} }))).toBe(true)
+    expect(hasWinterBuddy(collection({}))).toBe(false)
+    expect(hasWinterBuddy('{"accounts":[1]}')).toBe(false)
+    expect(hasWinterBuddy('not json')).toBe(false)
+    expect(collectionPath('/home/t/', undefined, false)).toBe('/home/t/.claude/cc-plugin-buddy/buddies.json')
+    expect(collectionPath('/home/t', '/opt/c', false)).toBe('/opt/c/cc-plugin-buddy/buddies.json')
+  })
+
+  test('typed, it moves in without a file being read; level, badges and personality stay', async ($, on) => {
+    const { clock, db, reads } = host(on, { stored: DUCK, read: () => CONFIG })
+    const asked = answering(on, 'Welcome Thruppence')
+    await $.session.start(START)
+    await clock.advance(3000)
+    const persona = (revive(DUCK) as Pixling).persona
+    const out = await $.command.run({ command: 'pixling', args: 'adopt snow goose Thruppence' } as never)
+    expect(asked[0]).toContain('takes the name Thruppence and becomes a Goose')
+    expect(out.text).toContain('Thruppence the Goose moved in')
+    expect(reads).toEqual([])
+    await clock.advance(1000)
+    const saved = db.get('pixling') as Pixling
+    expect([saved.name, saved.species, saved.persona]).toEqual(['Thruppence', 'goose', persona])
+    expect(saved.xp).toBeGreaterThanOrEqual(DUCK.xp)
+    expect(saved.badges).toEqual(expect.objectContaining(DUCK.badges))
+  })
+
+  test('a no leaves everything; a species without a body says so', async ($, on) => {
+    const { clock, db } = host(on, { stored: DUCK })
+    const asked = answering(on, 'Keep Quackers as is')
+    await $.session.start(START)
+    await clock.advance(3000)
+    const out = await $.command.run({ command: 'pixling', args: 'adopt yeti Bo' } as never)
+    expect(asked[0]).toContain('no pixling is a yeti yet')
+    expect(out.text).toContain('Nothing changed')
+    await clock.advance(1000)
+    expect((db.get('pixling') as Pixling).name).toBe('Quackers')
+  })
+
+  test('hatched but not named here: it says how, and nothing of the account', async ($, on) => {
+    const { clock, reads } = host(on, { stored: DUCK, read: path => (path === COLLECTION_PATH ? collection({ 'winter-2026': {} }) : '{}') })
+    await $.session.start(START)
+    await clock.advance(3000)
+    const out = await $.command.run({ command: 'pixling', args: 'adopt' } as never)
+    expect(reads).toEqual([CONFIG_PATH, COLLECTION_PATH])
+    expect(out.text).toContain('You hatched a Winter buddy.')
+    expect(out.text).toContain('/pixling adopt snow goose Thruppence')
+    expect(out.text).not.toContain('acc-123')
+  })
+
+  test('in season the name is never taken, however late the built-in one comes', () => {
+    expect(isBuddySeason(Date.parse('2026-12-14T23:59:59Z'))).toBe(false)
+    expect(isBuddySeason(Date.parse('2026-12-15T00:00:00Z'))).toBe(true)
+    expect(isBuddySeason(Date.parse('2027-01-03T23:59:59Z'))).toBe(true)
+    expect(isBuddySeason(Date.parse('2027-01-04T00:00:00Z'))).toBe(false)
+  })
+
+  test('while Claude Code has its own /buddy, the pixling leaves the name and the command alone', async ($, on) => {
+    const { clock, registered, db } = host(on, { stored: DUCK, commands: [{ name: 'buddy', plugin: 'cc-plugin-buddy' }] })
+    on('command.run', { command: 'buddy' }, () => ({ text: 'the built-in picker' }) as never)
+    await $.session.start(START)
+    await clock.advance(5000)
+    expect(registered).toEqual(['pixling'])
+    expect((await $.command.run({ command: 'buddy', args: 'off' } as never)).text).toBe('the built-in picker')
+    expect(db.get('away')).toBeUndefined()
   })
 })
 

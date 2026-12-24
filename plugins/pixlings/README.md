@@ -2,7 +2,7 @@
 
 A tiny pixel creature that lives above your Claude Code prompt. It counts down your prompt cache and asks before a model switch throws a warm one away, wakes Claude when your usage limit resets, brings a little helper for every subagent, makes sound and desktop notifications on Windows, macOS and Linux, yelps before risky shell commands, and rolls its eyes at "You're absolutely right".
 
-Coming from the retired `/buddy`? `/pixling adopt` brings your companion back with its name, personality and days together, read locally from your Claude Code config.
+Have a December `/buddy`? `/pixling adopt snow goose Thruppence` takes it in, by the name and species `/buddy` shows. Had one in April? `/pixling adopt` brings your companion back with its name, personality and days together, read locally from your Claude Code config.
 
 ## Install
 

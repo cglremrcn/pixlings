@@ -15,6 +15,7 @@ const BAND = {
   component: 'AbovePrompt',
   props: {
     hasSurvey: false,
+    isCollapsed: false,
     isWorking: false,
     maxRows: 20,
     bodyColumns: 110,
@@ -68,6 +69,7 @@ const host = (on: On, stored?: unknown, now = NOON) => {
     ran.push({ argv: e.argv, init: e.init })
     return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
+  on('command.list', () => ({ value: [] }) as never)
   on('command.register', ($, e) => ({ value: { command: e.name } }))
   on('ui.toast', ($, e) => {
     toasts.push(e.text)
@@ -83,8 +85,7 @@ const host = (on: On, stored?: unknown, now = NOON) => {
   on('turn.complete', () => ({ text: '' }))
   on('prompt.submit', ($, e) => {
     submitted.push(e.text)
-    // The plugin's own $.prompt.submit is answered as an op; the test's direct call as the event.
-    return (e.origin?.kind === 'plugin' ? { value: { text: e.text } } : { text: e.text }) as never
+    return { text: e.text } as never
   })
   return { clock, db, ran, submitted, toasts, session }
 }

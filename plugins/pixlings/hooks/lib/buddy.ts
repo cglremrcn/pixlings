@@ -84,4 +84,61 @@ export const speciesNamed = (word: string): Species | null => {
   return SPECIES.find(s => s.id === w || s.name.toLowerCase() === w) ?? null
 }
 
+/** The December Buddies whose looks a pixling has a body for (its species), or has none for (null). */
+const WINTER: Readonly<Record<string, string | null>> = {
+  'snow goose': 'goose',
+  'snowy owl': 'owl',
+  'arctic fox': null,
+  'snow globe': null,
+  snowman: null,
+  husky: null,
+  yeti: null,
+}
+
+/** Claude Code's own Buddy is out from December 15, 2026 through January 3, 2027 (UTC). */
+export const isBuddySeason = (now: number): boolean => now >= Date.UTC(2026, 11, 15) && now < Date.UTC(2027, 0, 4)
+
+export type AdoptWords = { species: Species | null; name: string | null; noBodyFor: string | null }
+
+/**
+ * What was typed after `adopt`: a species, a name, or both in that order ("snow goose Thruppence").
+ * Words that begin with no species are all the name.
+ */
+export const adoptWords = (arg: string): AdoptWords => {
+  const words = arg.trim().split(/\s+/).filter(Boolean)
+  for (const n of [2, 1]) {
+    const first = words.slice(0, n).join(' ').toLowerCase()
+    if (words.length < n) continue
+    const rest = cleanName(words.slice(n).join(' ')) || null
+    if (Object.hasOwn(WINTER, first)) {
+      const id = WINTER[first]
+      return { species: id ? speciesNamed(id) : null, name: rest, noBodyFor: id ? null : first }
+    }
+    const species = speciesNamed(first)
+    if (species) return { species, name: rest, noBodyFor: null }
+  }
+  return { species: null, name: cleanName(words.join(' ')) || null, noBodyFor: null }
+}
+
+/** Where Claude Code keeps which seasonal Buddies were hatched, beside the config's own folder. */
+export const collectionPath = (home: string, configDir: string | undefined, isWindows: boolean): string => {
+  const sep = isWindows ? '\\' : '/'
+  const base = configDir && configDir.trim() !== '' ? configDir.replace(/[\\/]+$/, '') : `${home.replace(/[\\/]+$/, '')}${sep}.claude`
+  return [base, 'cc-plugin-buddy', 'buddies.json'].join(sep)
+}
+
+/**
+ * Whether a December Buddy was hatched here. That is all the file can tell: Claude Code works its
+ * name and looks out from the account each time and never writes them down.
+ */
+export const hasWinterBuddy = (text: string): boolean => {
+  try {
+    const parsed: unknown = JSON.parse(text.replace(/^\uFEFF/, ''))
+    const accounts = isRecord(parsed) && isRecord(parsed['accounts']) ? Object.values(parsed['accounts']) : []
+    return accounts.some(a => isRecord(a) && isRecord(a['hatches']) && isRecord(a['hatches']['winter-2026']))
+  } catch {
+    return false
+  }
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)

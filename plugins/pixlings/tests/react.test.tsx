@@ -37,6 +37,7 @@ const BAND = {
   component: 'AbovePrompt',
   props: {
     hasSurvey: false,
+    isCollapsed: false,
     isWorking: false,
     maxRows: 20,
     bodyColumns: 110,
@@ -85,6 +86,7 @@ const host = (on: On, stored: Readonly<Record<string, unknown>> = { pixling: DUC
     ran.push({ argv: e.argv })
     return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
+  on('command.list', () => ({ value: [] }) as never)
   on('command.register', ($, e) => ({ value: { command: e.name } }))
   on('ui.toast', () => ({ value: undefined }) as never)
   on('prompt.read', () => ({ value: { text: '', cursor: 0 } }) as never)

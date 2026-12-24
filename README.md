@@ -6,7 +6,9 @@
 
 A tiny pixel creature that lives above your Claude Code prompt and keeps an eye on the things Claude Code doesn't show you.
 
-> **Coming from `/buddy`?** `/pixling adopt` finds the companion Claude Code left in your config and brings it back: its name, its personality, and the days you've spent together. `/buddy`, `/buddy pet`, `/buddy off` and `/buddy on` work too.
+> **Does your `/buddy` leave on January 3?** Open `/buddy`, note who it is, and tell your pixling: `/pixling adopt snow goose Thruppence`. It takes the name and, where there is one like it, the body, and it stays.
+>
+> **Had one in April?** `/pixling adopt` finds the companion Claude Code left in your config and brings it back: its name, its personality, and the days you've spent together. Claude Code's own `/buddy` no longer shows that name.
 
 - **Your prompt cache, counted down.** Each message re-reads the conversation from Anthropic's prompt cache at a tenth of the normal input price. After five minutes of silence (an hour, if your setup uses the longer cache) the cache is gone, and the next message writes the whole context again at 1.25× (2× for the hour-long cache). On a 150k-token conversation that one message costs about twelve times more. Pixlings shows the countdown, and a minute before it runs out your pixling taps the glass. Switch models with a warm, expensive cache and it asks first.
 - **It wakes Claude when your limit resets.** Hit your usage limit and it naps with a countdown. When the window resets it wakes up and tells Claude to carry on, so a long task finishes while you sleep.
@@ -88,6 +90,7 @@ It counts the days in a row you show up, and the first session of the day opens 
 |---|---|
 | `/pixling` | Its card: stats, personality, badges, what it has heard, the cache |
 | `/pixling adopt [species]` | Bring back your old `/buddy`: its name, personality and days together. Give a species to change its body too. |
+| `/pixling adopt <species> <name>` | Take in your December buddy, by the name `/buddy` shows. Leave the species out to keep your pixling's body. |
 | `/pixling room` | Open its room: stats, the dex garden, the badge shelf |
 | `/pixling share` | Save a trading card and copy a post to go with it |
 | `/pixling badges` | Every badge, earned or not, with progress |
@@ -97,7 +100,7 @@ It counts the days in a row you show up, and the first session of the day opens 
 | `/pixling dex` | The species you have hatched so far |
 | `/pixling off`, `/pixling on` | Send it away (no band, sound, voice, notifications or auto-continue; stats still count), and bring it back. It remembers. |
 | `/pixling hatch` | Release it and hatch a new egg. Level and stats start over; badges, streak and dex stay. |
-| `/buddy`, `/buddy pet`, `/buddy off`, `/buddy on` | The same, under the old name |
+| `/buddy`, `/buddy pet`, `/buddy off`, `/buddy on` | The same, while Claude Code has no `/buddy` of its own |
 
 ## Settings
 

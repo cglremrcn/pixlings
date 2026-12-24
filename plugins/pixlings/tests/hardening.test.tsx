@@ -30,7 +30,7 @@ const DUCK = {
 const BAND = {
   plugin: 'pixlings',
   component: 'AbovePrompt',
-  props: { hasSurvey: false, isWorking: false, maxRows: 20, bodyColumns: 110, scroll: { offset: 0, bodyRows: 20 }, view: {} },
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns: 110, scroll: { offset: 0, bodyRows: 20 }, view: {} },
   viewport: { columns: 110, rows: 40 },
 } as const
 
@@ -79,6 +79,7 @@ const host = (on: On, o: HostOptions = {}) => {
     if (!o.read) return { deny: `ENOENT: no such file or directory, open '${e.path}'` } as never
     return { value: o.read(e.path) } as never
   })
+  on('command.list', () => ({ value: [] }) as never)
   on('command.register', ($, e) => ({ value: { command: e.name } }))
   on('ui.toast', () => ({ value: undefined }) as never)
   on('prompt.read', () => ({ value: { text: '', cursor: 0 } }) as never)
@@ -100,7 +101,7 @@ const host = (on: On, o: HostOptions = {}) => {
   const submitted: string[] = []
   on('prompt.submit', ($, e) => {
     submitted.push(e.text)
-    return (e.origin?.kind === 'plugin' ? { value: { text: e.text } } : { text: e.text }) as never
+    return { text: e.text } as never
   })
   return { clock, db, ran, invalidated, submitted }
 }
