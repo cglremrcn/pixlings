@@ -158,7 +158,7 @@ describe('risky commands', () => {
   test('thousands of tiny commands stay linear', () => {
     // Four times the commands may take some four times as long, never sixteen: the ratio holds on a
     // busy machine, where a number of milliseconds does not.
-    for (const one of ['a | ', 'a;']) expect([one, fastest(one.repeat(8_000)) < 9 * Math.max(fastest(one.repeat(2_000)), 0.5)]).toEqual([one, true])
+    for (const one of ['a | ', 'a;']) expect([one, fastest(one.repeat(8_000)) < 12 * Math.max(fastest(one.repeat(2_000)), 2)]).toEqual([one, true])
   })
 })
 

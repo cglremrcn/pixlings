@@ -1,4 +1,6 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect } from 'claude-code/testing'
+
+import { test } from './kit.ts'
 
 import { award, BADGES, earnedBadges, recapLine, touchDay } from '../hooks/lib/badges.ts'
 import { CARD_BG, CARD_H, CARD_SCALE, CARD_W, renderCard, REPO, shareText } from '../hooks/lib/card.ts'

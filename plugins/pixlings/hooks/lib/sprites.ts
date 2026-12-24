@@ -2,6 +2,8 @@
 // species palette. Eyes, mouths, cheeks and hats are drawn on top by canvas.ts at the anchors
 // below, so one body serves every mood.
 
+import { WINTER_SPECIES } from './winter.ts'
+
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 
 export type Voice = 'high' | 'mid' | 'low' | 'wobble' | 'buzz'
@@ -12,6 +14,8 @@ export type Species = {
   readonly id: string
   readonly name: string
   readonly rarity: Rarity
+  /** Hatches only then; without one, all year. */
+  readonly season?: 'winter'
   readonly art: readonly string[]
   readonly palette: Readonly<Record<string, number>>
   readonly shiny: Readonly<Record<string, number>>
@@ -66,7 +70,7 @@ export const RARITY_COLOR: Readonly<Record<Rarity, number>> = {
 
 const DARK_EYE = 0x1b1424
 
-export const SPECIES: readonly Species[] = [
+const ALL_YEAR: readonly Species[] = [
   {
     id: 'blip',
     name: 'Blip',
@@ -805,6 +809,9 @@ export const SPECIES: readonly Species[] = [
     blurb: 'Hoards tokens instead of gold. Guards the main branch with its life.',
   },
 ]
+
+/** Every species: the all-year ones, then the winter ones. */
+export const SPECIES: readonly Species[] = [...ALL_YEAR, ...WINTER_SPECIES]
 
 export const speciesById = (id: string): Species | undefined => SPECIES.find(s => s.id === id)
 

@@ -6,10 +6,13 @@ import type { PixlingsPersona } from '../types'
 import { award, BADGES, countDay, earnedBadges, localDate, recapLine, touchDay } from './lib/badges.ts'
 import { baseMood, holdFor, moodNow, PRIORITY, react, speak } from './lib/brain.ts'
 import type { Bubble, Held } from './lib/brain.ts'
+import { newYear, isWinter, snowStage, SNOWMAN_COMMITS } from './lib/season.ts'
+import { afterCommand, leftLabel, takeDown } from './lib/tidy.ts'
+import type { Left } from './lib/tidy.ts'
 import { adopt, adoptWords, collectionPath, companionOf, configPath, hasWinterBuddy, isBuddySeason } from './lib/buddy.ts'
 import type { Companion } from './lib/buddy.ts'
 import { CARD_BG, CARD_SCALE, renderCard, shareText } from './lib/card.ts'
-import { CANVAS_W, HATCH_MS, MINI_LEAVE_MS, MINI_POOF_MS, miniTint, renderFrame, renderHatch, renderSilhouette, samePixels, SPRITE_X, SQUAD_CAP, squadWidth } from './lib/canvas.ts'
+import { CANVAS_W, HATCH_MS, MINI_LEAVE_MS, MINI_POOF_MS, miniTint, renderFrame, renderHatch, renderSilhouette, samePixels, snowWidth, SPRITE_X, SQUAD_CAP, squadWidth } from './lib/canvas.ts'
 import type { Face, Hat, Icon, MiniView, Mood, Pixels } from './lib/canvas.ts'
 import { blockingWindow, clockTime, formatDuration, iconFor, isTestCommand, linesWritten, riskOf, runsGitCommit, testOutcome } from './lib/detect.ts'
 import type { LimitWindow, Risk } from './lib/detect.ts'
@@ -198,6 +201,8 @@ type Io = {
   load: () => Promise<unknown>
   save: (value: Pixling) => Promise<void>
   backup: (value: unknown) => Promise<void>
+  /** The last year seen in with fireworks. */
+  saveYear: (year: number) => Promise<void>
   /** The conversation's id; null when it cannot be read. */
   sessionId: () => Promise<string | null>
   run: (argv: string[], timeoutMs: number) => Promise<string>
@@ -228,6 +233,8 @@ export const register: Register = (on, options) => {
   const wantsCacheWarning = options['cacheWarning'] !== false
   const ttlSetting = String(options['cacheTtl'] ?? 'auto')
   const wantsRoam = options['roam'] !== false
+  const wantsSeasons = options['seasons'] !== false
+  const wantsTidy = options['tidy'] !== false
   const voiceMode = String(options['voice'] ?? 'animalese')
 
   // The engine's clock is the one timers run on; Date.now() is synced to it every second so
@@ -638,17 +645,65 @@ export const register: Register = (on, options) => {
       isSweating: contextPercent !== null && contextPercent >= SWEAT_AT,
       squishT: compactingSince === null ? null : at - compactingSince,
       reliefT: relievedAt === null ? null : at - relievedAt,
+      snow: snowNow(at),
+      fireworksT: fireworksAt !== null && at - fireworksAt < FIREWORKS_MS ? at - fireworksAt : null,
       squad: shown,
       hidden,
     })
   }
+
+  // Seasons and leftovers -----------------------------------------------------------------
+
+  const FIREWORKS_MS = 20_000
+  const NEW_YEAR_KEY = 'newYear'
+  let fireworksAt: number | null = null
+  /** The last year seen in with fireworks, from the save, so a second session does not repeat it. */
+  let greetedYear = 0
+
+  /** The snowman of today's commits: in winter, and gone with the day. */
+  const snowNow = (at: number): number =>
+    wantsSeasons && pixling && !isHatching(at) && isWinter(at) && pixling.day.date === localDate(at) ? snowStage(pixling.day.commits) : 0
+
+  /** On January 1, at midnight or when the person first turns up: fireworks and a line, once. */
+  const greetYear = async (port: Io, at: number): Promise<void> => {
+    const year = wantsSeasons && !isHatching(at) ? newYear(at) : null
+    if (year === null || year <= greetedYear) return
+    greetedYear = year
+    fireworksAt = at
+    await port.saveYear(year)
+    await express({ mood: 'celebrate', priority: PRIORITY.celebrate, holdMs: FIREWORKS_MS, line: 'newYear', slots: { label: String(year) }, sound: 'levelup' })
+  }
+
+  /** What this session started and has not taken down, as far as the commands tell. */
+  let left: Left[] = []
+  let toldLeft = ''
+  const LEFT_AFTER_MS = 10 * 60_000
+
+  /** Says once what is still up, when it has been for a while and Claude has just finished. */
+  const mentionLeft = async (at: number): Promise<void> => {
+    const old = wantsTidy ? left.filter(l => at - l.at >= LEFT_AFTER_MS) : []
+    const key = old.map(l => `${l.kind}:${l.name}`).join('|')
+    if (old.length === 0 || key === toldLeft) return
+    toldLeft = key
+    // At the done reaction's priority, which it follows, so it takes its bubble.
+    await express({ mood: 'attention', priority: PRIORITY.done, holdMs: 2500, line: 'leftovers', slots: { label: leftLabel(old) } })
+  }
+
+  const tidyText = (): string =>
+    left.length === 0
+      ? 'Nothing left behind that I saw. Tidy session. ♥'
+      : [
+          'Started in this session and still up, as far as I saw:',
+          ...left.map(l => `  ${`${l.kind} ${l.name}`.padEnd(34)} ${formatDuration(now() - l.at)}   ${takeDown(l)}`),
+          'I run none of these. Containers may hold data you want; git refuses to remove a worktree with changes in it.',
+        ].join('\n')
 
   /**
    * Columns the pixling may walk: the band's width past the canvas and the speech bubble. The
    * squad's strip is taken out of it first, so minis widen the band only once that runs out.
    */
   const rangeNow = (): number =>
-    wantsRoam && bandMode === 'full' && !isHatching(now()) ? Math.max(0, roamRange(bandColumns) - squadColumns(now())) : 0
+    wantsRoam && bandMode === 'full' && !isHatching(now()) ? Math.max(0, roamRange(bandColumns) - squadColumns(now()) - snowWidth(snowNow(now()))) : 0
 
   const roam = (at: number): void => {
     const range = rangeNow()
@@ -766,6 +821,7 @@ export const register: Register = (on, options) => {
     if (ticks % 10 === 0) await syncClock(port)
     const t = now()
     if (ticks % 10 === 1) {
+      await greetYear(port, t)
       // The warning is its own setting: neither the vitals row nor the band turns it off.
       await refreshVitals(t)
       await warnCooling(t)
@@ -1023,6 +1079,10 @@ export const register: Register = (on, options) => {
       await express({ mood: 'happy', priority: PRIORITY.commit, line: 'commit', sound: 'commit' })
       tally('commits')
       await grant('commit', 'commits')
+      // After the XP, so a level gained by the same commit does not take its bubble.
+      if (snowNow(now()) > 0 && pixling?.day.commits === SNOWMAN_COMMITS) {
+        await express({ mood: 'celebrate', priority: PRIORITY.celebrate, holdMs: 3500, line: 'snowman', sound: 'badge' })
+      }
     }
   }
 
@@ -1267,6 +1327,9 @@ export const register: Register = (on, options) => {
       save: async value => {
         await $.store.set(STORE_KEY, value)
       },
+      saveYear: async year => {
+        await $.store.set(NEW_YEAR_KEY, year)
+      },
       backup: async value => {
         await $.store.set(BACKUP_KEY, value)
       },
@@ -1333,11 +1396,12 @@ export const register: Register = (on, options) => {
     const raw = await $.store.get(STORE_KEY)
     const stored = revive(raw)
     const lastSeen = Number((await $.store.get(SEEN_KEY)) ?? 0)
+    greetedYear = Number((await $.store.get(NEW_YEAR_KEY)) ?? 0)
     await $.store.set(SEEN_KEY, now())
     await $.command.register({
       name: 'pixling',
-      description: 'Your pixling: card, pet, name, wear, dex, hatch, adopt your old /buddy, room, off/on',
-      argumentHint: '[pet | name <name> | wear <item> | dex | hatch | adopt [species] [name] | room | off | on | help]',
+      description: 'Your pixling: card, pet, name, wear, tidy, dex, hatch, adopt your /buddy, room, off/on',
+      argumentHint: '[pet | name <name> | wear <item> | tidy | dex | hatch | adopt [species] [name] | room | off | on | help]',
     })
     // The /buddy name is Claude Code's own while its Buddy is in season. Out of season it is taken only
     // once the built-in mods have had time to register one and none has; /pixling is there either way.
@@ -1517,6 +1581,7 @@ export const register: Register = (on, options) => {
       // `git commit -am x && npm test` commits and then tests: both count. A red run fails the
       // line, but the commit the engine saw still stands.
       if (!isError || record.gitOperation?.commit) await afterGit(command, record.gitOperation)
+      if (!isError) left = afterCommand(left, command, output, now())
     }
     if (ran.deny === undefined && ran.isError !== true) {
       const lines = linesWritten(String(e.tool), input)
@@ -1569,6 +1634,7 @@ export const register: Register = (on, options) => {
         }
         // At the done reaction's priority, so the recap takes its bubble.
         if (recap) await showRecap(recap, PRIORITY.done)
+        else await mentionLeft(now())
         await grant('turn', 'turns')
         break
       }
@@ -1852,10 +1918,10 @@ export const register: Register = (on, options) => {
     'For a December buddy, tell me who it is: Claude Code works its name and looks out from your account and keeps them in no file. Type them as /buddy shows them, like `/pixling adopt snow goose Thruppence`.'
 
   /** A Buddy the person described: its name and, when a pixling has one like it, its body. Reads nothing. */
-  const adoptTyped = async (port: AdoptIo, was: Pixling, name: string, chosen: Species | null, noBodyFor: string | null): Promise<{ text: string }> => {
+  const adoptTyped = async (port: AdoptIo, was: Pixling, name: string, chosen: Species | null): Promise<{ text: string }> => {
     const yes = `Welcome ${name}`
     const no = `Keep ${was.name} as is`
-    const body = chosen ? ` and becomes a ${chosen.name}` : noBodyFor ? ` and keeps its own body, as no pixling is a ${noBodyFor} yet` : ''
+    const body = chosen ? ` and becomes a ${chosen.name}` : ' and keeps its own body'
     let answer = no
     try {
       answer = await port.ask(`${was.name} takes the name ${name}${body}; its personality, level, stats, badges, streak, tics and dex are kept. Go ahead?`, [yes, no])
@@ -1875,8 +1941,8 @@ export const register: Register = (on, options) => {
   const adoptBuddy = async (port: AdoptIo, arg: string): Promise<{ text: string }> => {
     const was = pixling
     if (!was) return { text: 'Your egg has not hatched yet.' }
-    const { species: chosen, name: typed, noBodyFor } = adoptWords(arg)
-    if (typed) return adoptTyped(port, was, typed, chosen, noBodyFor)
+    const { species: chosen, name: typed } = adoptWords(arg)
+    if (typed) return adoptTyped(port, was, typed, chosen)
     const isWindows = platform === 'windows' || (await port.os()) === 'Windows_NT'
     const home = isWindows
       ? (await port.userProfile()) || (await port.home())
@@ -1967,6 +2033,7 @@ export const register: Register = (on, options) => {
     '/pixling dex — the species you have hatched',
     '/pixling hatch — release it and hatch a new egg (level and stats reset; badges, streak and dex stay)',
     '/pixling adopt [species] — bring back your old /buddy: its name, personality and days together (read locally)',
+    '/pixling tidy — containers, stacks and worktrees this session started and left up',
     '/pixling adopt <species> <name> — take in a December buddy, by the name /buddy shows',
     '/pixling room — open its room',
     '/pixling off — send it away: no band, sound, voice, toasts or auto-continue (stats still count)',
@@ -2054,6 +2121,8 @@ export const register: Register = (on, options) => {
           return { text: `${title} could not open here.` }
         }
       }
+      case 'tidy':
+        return { text: tidyText() }
       case 'badges': {
         const p = pixling
         return { text: [`Badges ${earnedBadges(p).length}/${BADGES.length}`, ...BADGES.map(b => badgeLine(b, p))].join('\n') }

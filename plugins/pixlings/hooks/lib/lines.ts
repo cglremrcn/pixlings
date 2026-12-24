@@ -39,6 +39,9 @@ export type LineKey =
   | 'badge'
   | 'streak'
   | 'recap'
+  | 'snowman'
+  | 'newYear'
+  | 'leftovers'
   | 'cacheCooling'
   | 'cacheCold'
   | 'cacheLearned'
@@ -158,6 +161,9 @@ const LINES: Record<LineKey, readonly string[]> = {
   badge: ['Badge earned: {item}!', 'New badge: {item}. Shiny.', '{item}! Pinning it on.'],
   streak: ['Day {n} in a row. 🔥', '{n}-day streak! Keep it going.', 'Streak: {n} days. We are unstoppable.'],
   recap: ['{label}', 'Good to see you. {label}'],
+  snowman: ['Eight commits, one snowman. He even has a hat!', 'Look! Today’s commits have a scarf now.'],
+  newYear: ['Happy {label}! *fireworks*', '{label}! New year, same tests.'],
+  leftovers: ['Psst: {label} is still up. /pixling tidy', 'You left {label} behind. /pixling tidy'],
   cacheCooling: [
     'Cache cools in {dur}. Reply soon, save tokens.',
     'Psst: the prompt cache expires in {dur}.',
@@ -257,6 +263,39 @@ export const SPECIES_LINES: Partial<Record<string, Partial<Record<LineKey, reado
     commit: ['Committed. Linus would approve. Probably.'],
     danger: ['{label}? That is how home directories vanish.'],
     pet: ['*happy flipper flap*'],
+  },
+  snowman: {
+    hello: ['Close the door, please. Hi!'],
+    testFail: ['Stay cool. I always do.'],
+    pet: ['Careful, warm hands!', '*tips hat*'],
+    snowman: ['A friend! Eight commits and a friend!'],
+  },
+  husky: {
+    hello: ['AWOOO! Where are we pulling it?'],
+    push: ['Mush! Off it goes.'],
+    testFail: ['*dramatic howl*', 'I have complaints. Loud ones.'],
+    pet: ['*happy awoo*', '*leans on you with full weight*'],
+  },
+  arcticfox: {
+    testPass: ['Got it! *pops out of the snow*'],
+    testFail: ['I can hear it under there. Digging.'],
+    pet: ['*curls its tail around you*', '*tiny yip*'],
+  },
+  snowyowl: {
+    lateNight: ['{time}. The quiet hour. Good.'],
+    testFail: ['*slow blink*'],
+    pet: ['*ruffles, approvingly*'],
+  },
+  snowglobe: {
+    danger: ['{label}? Everything in here just moved.'],
+    testPass: ['*gentle swirl* All green.'],
+    pet: ['*snow swirls*', 'Not too hard!'],
+  },
+  yeti: {
+    hello: ['*waves from behind a tree*'],
+    testFail: ['Works on my mountain.'],
+    danger: ['{label}? I am going back into hiding.'],
+    pet: ['*enormous purr*', '*careful, gentle hug*'],
   },
   goose: {
     hello: ['HONK. I am here to cause problems.'],

@@ -1,5 +1,6 @@
 // The pixling's life: hatching rolls, names, experience, levels and what each level unlocks.
 
+import { isWinter } from './season.ts'
 import type { Face, Hat } from './canvas.ts'
 import { oneLine, personaFor } from './persona.ts'
 import { RARITY_ORDER, RARITY_WEIGHT, SPECIES } from './sprites.ts'
@@ -93,7 +94,7 @@ const NAMES = [
 ] as const
 
 /** Picks a rarity by weight, then a species of it, then the 1-in-64 shiny roll. */
-export const roll = (random: () => number): { species: Species; isShiny: boolean; name: string } => {
+export const roll = (random: () => number, isWinter = false): { species: Species; isShiny: boolean; name: string } => {
   const total = RARITY_ORDER.reduce((sum, r) => sum + RARITY_WEIGHT[r], 0)
   let x = random() * total
   let rarity: Rarity = 'common'
@@ -104,7 +105,7 @@ export const roll = (random: () => number): { species: Species; isShiny: boolean
       break
     }
   }
-  const pool = SPECIES.filter(s => s.rarity === rarity)
+  const pool = SPECIES.filter(s => s.rarity === rarity && (s.season === undefined || isWinter))
   const species = pool[Math.floor(random() * pool.length)] ?? SPECIES[0]!
   const isShiny = random() < 1 / SHINY_ODDS
   const name = NAMES[Math.floor(random() * NAMES.length)] ?? 'Pip'
@@ -112,7 +113,7 @@ export const roll = (random: () => number): { species: Species; isShiny: boolean
 }
 
 export const hatchPixling = (random: () => number, now: number, dex: readonly string[] = []): Pixling => {
-  const { species, isShiny, name } = roll(random)
+  const { species, isShiny, name } = roll(random, isWinter(now))
   return {
     v: 1,
     species: species.id,
@@ -174,9 +175,12 @@ export const levelOf = (xp: number): { level: number; into: number; need: number
 
 // Unlocks --------------------------------------------------------------------------------------
 
-export type Unlock = { level: number; hat?: Hat; face?: Face; label: string }
+/** `isAsked`: worn only when chosen; a pixling never puts it on by itself. */
+export type Unlock = { level: number; hat?: Hat; face?: Face; label: string; isAsked?: true }
 
 export const UNLOCKS: readonly Unlock[] = [
+  { level: 1, hat: 'beanie', label: 'a bobble hat', isAsked: true },
+  { level: 1, hat: 'santa', label: 'a Santa hat', isAsked: true },
   { level: 2, hat: 'sprout', label: 'a sprout' },
   { level: 4, hat: 'shroom', label: 'a mushroom cap' },
   { level: 6, face: 'shades', label: 'sunglasses' },
@@ -193,7 +197,8 @@ export const gearOf = (p: Pixling): { hat: Hat | null; face: Face | null } => {
   const open = unlockedAt(level)
   const hats = open.flatMap(u => (u.hat ? [u.hat] : []))
   const faces = open.flatMap(u => (u.face ? [u.face] : []))
-  const hat = p.hat === 'none' ? null : p.hat && hats.includes(p.hat) ? p.hat : (hats[hats.length - 1] ?? null)
+  const own = open.flatMap(u => (u.hat && !u.isAsked ? [u.hat] : []))
+  const hat = p.hat === 'none' ? null : p.hat && hats.includes(p.hat) ? p.hat : (own[own.length - 1] ?? null)
   const face = p.face === 'none' ? null : p.face && faces.includes(p.face) ? p.face : (faces[faces.length - 1] ?? null)
   return { hat, face }
 }

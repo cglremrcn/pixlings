@@ -24,6 +24,12 @@ const BY_SPECIES: Readonly<Record<string, readonly string[]>> = {
   turtle: ['Remembers when this was a monolith. Speaks in shell.', 'Slow to merge, quick to say “I told you so.”'],
   ghost: ['Haunts your old PRs. Still leaves review comments.', 'Walks through walls, never through failing tests.'],
   goose: ['Honks at bad code. Honks at good code, to be safe.', 'Chaotic, loyal, and very loud about missing tests.'],
+  snowman: ['Cool under pressure. Nervous around the radiator.', 'Grows a little with every commit. Melts at kind reviews.'],
+  husky: ['Pulls the whole sprint uphill and tells everyone about it.', 'Argues with the linter, loudly, and then does as it says.'],
+  arcticfox: ['Hears a bug under a meter of snow, then dives in head first.', 'Leaves no tracks and no TODOs.'],
+  snowyowl: ['Reviews in silence. One slow blink means “fix this”.', 'Sees everything in the diff, even at midnight.'],
+  snowglobe: ['A quiet little world. Please do not shake it on deploy day.', 'Everything settles eventually. Even staging.'],
+  yeti: ['Cannot be reproduced locally. Seen three times in production.', 'Huge, shy, and very gentle with legacy code.'],
   dragon: ['Hoards tokens instead of gold. Guards main with fire.', 'Sleeps on a pile of green builds. Wakes for PRs.'],
 }
 

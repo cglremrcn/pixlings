@@ -62,9 +62,10 @@ const keysAt = (s: Species, x: number, y: number): string[] => {
 }
 
 describe('the new species', () => {
-  test('fifteen clean species, the dragon the only legendary', () => {
-    expect(SPECIES.length).toBe(15)
-    expect(new Set(SPECIES.map(s => s.id)).size).toBe(15)
+  test('twenty-one clean species, six of them winter’s, the dragon the only legendary', () => {
+    expect(SPECIES.length).toBe(21)
+    expect(new Set(SPECIES.map(s => s.id)).size).toBe(21)
+    expect(SPECIES.filter(s => s.season === 'winter').map(s => s.id)).toEqual(['snowman', 'husky', 'arcticfox', 'snowyowl', 'snowglobe', 'yeti'])
     for (const id of NEW) expect(SPECIES.some(s => s.id === id)).toBe(true)
     for (const s of SPECIES) {
       expect(checkSpecies(s)).toEqual([])
@@ -180,9 +181,12 @@ describe('the new species', () => {
       counts[r.species.id] = (counts[r.species.id] ?? 0) + 1
       if (r.isShiny) shiny++
     }
-    expect(Object.keys(ODDS).sort()).toEqual(SPECIES.map(s => s.id).sort())
+    // Out of winter: the winter species wait for December.
+    const allYear = SPECIES.filter(s => s.season === undefined)
+    expect(Object.keys(ODDS).sort()).toEqual(allYear.map(s => s.id).sort())
+    expect(Object.keys(counts).sort()).toEqual(allYear.map(s => s.id).sort())
     expect(Math.abs(Object.values(ODDS).reduce((a, b) => a + b, 0) - 100)).toBeLessThan(1e-9)
-    for (const s of SPECIES) {
+    for (const s of allYear) {
       const p = (ODDS[s.id] ?? 0) / 100
       const tolerance = Math.max(0.0025, 4 * Math.sqrt((p * (1 - p)) / n))
       const seen = (counts[s.id] ?? 0) / n
@@ -201,7 +205,7 @@ describe('the new species', () => {
       for (const ch of s.name) expect(hasGlyph(ch)).toBe(true)
       const px = { ...hatchPixling(mulberry32(1), 0), species: s.id, isShiny: true, name: 'Mochi', xp: xpForLevel(99) }
       const card = renderCard(px, 0)
-      // "LV 99 · ✦ SHINY CAPYBARA" ends inside the right column, before the inner frame.
+      // "LV 99 · ✦ SHINY CAPYBARA" and "LV 99 · ✦ ARCTIC FOX" end inside the right column, before the inner frame.
       for (let y = 36; y < 43; y++) {
         for (let x = 232; x < 236; x++) {
           if (card.px[y * card.w + x] !== CARD_BG) expect(`${s.id} kind line at ${x},${y}`).toBe('inside the column')

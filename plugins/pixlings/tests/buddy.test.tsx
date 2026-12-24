@@ -489,17 +489,18 @@ const COLLECTION_PATH = 'C:\\Users\\tester\\.claude\\cc-plugin-buddy\\buddies.js
 const collection = (hatches: object): string => JSON.stringify({ accounts: { 'acc-123': { hatches, active: 'winter-2026', april: { seed: 42, hadCompanion: true } } }, hints: {} })
 
 describe('a December buddy', () => {
-  test('species, name, or both; a two-word one too, and one no pixling looks like', () => {
+  test('species, name, or both; a two-word one too', () => {
     const words = (s: string) => {
       const w = adoptWords(s)
-      return [w.species?.id ?? null, w.name, w.noBodyFor]
+      return [w.species?.id ?? null, w.name]
     }
-    expect(words('')).toEqual([null, null, null])
-    expect(words('Cat')).toEqual(['cat', null, null])
-    expect(words('goose Thruppence')).toEqual(['goose', 'Thruppence', null])
-    expect(words('Snow Goose Thruppence')).toEqual(['goose', 'Thruppence', null])
-    expect(words('arctic fox Sir Frost')).toEqual([null, 'Sir Frost', 'arctic fox'])
-    expect(words('Thruppence')).toEqual([null, 'Thruppence', null])
+    expect(words('')).toEqual([null, null])
+    expect(words('Cat')).toEqual(['cat', null])
+    expect(words('goose Thruppence')).toEqual(['goose', 'Thruppence'])
+    expect(words('Snow Goose Thruppence')).toEqual(['goose', 'Thruppence'])
+    expect(words('arctic fox Sir Frost')).toEqual(['arcticfox', 'Sir Frost'])
+    expect(words('snow globe')).toEqual(['snowglobe', null])
+    expect(words('Thruppence')).toEqual([null, 'Thruppence'])
   })
 
   test('the collection tells only that one was hatched', () => {
@@ -528,13 +529,13 @@ describe('a December buddy', () => {
     expect(saved.badges).toEqual(expect.objectContaining(DUCK.badges))
   })
 
-  test('a no leaves everything; a species without a body says so', async ($, on) => {
+  test('a no leaves everything; with no species named the body stays', async ($, on) => {
     const { clock, db } = host(on, { stored: DUCK })
     const asked = answering(on, 'Keep Quackers as is')
     await $.session.start(START)
     await clock.advance(3000)
-    const out = await $.command.run({ command: 'pixling', args: 'adopt yeti Bo' } as never)
-    expect(asked[0]).toContain('no pixling is a yeti yet')
+    const out = await $.command.run({ command: 'pixling', args: 'adopt Bo' } as never)
+    expect(asked[0]).toContain('takes the name Bo and keeps its own body')
     expect(out.text).toContain('Nothing changed')
     await clock.advance(1000)
     expect((db.get('pixling') as Pixling).name).toBe('Quackers')

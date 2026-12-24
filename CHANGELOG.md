@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+### New
+
+- **Six winter species:** snowman, husky, arctic fox, snowy owl, snow globe (it snows in there) and yeti, each with its own shiny, voice, lines and personalities. They hatch from December through February and stay all year. `/pixling adopt arctic fox Name` gives a December buddy the right body.
+- **The day's snowman.** In winter every commit adds snow beside the pixling; eight in a day finish a snowman with a hat and a scarf. He melts overnight.
+- **New Year's fireworks,** at midnight or when you first turn up on January 1.
+- **Leftovers.** When Claude finishes and a container, Compose stack or worktree it started is still up after ten minutes, the pixling mentions it once. `/pixling tidy` lists them with the command that takes each one down; it runs nothing itself.
+- **A bobble hat and a Santa hat,** for everyone from level 1. A pixling never puts them on by itself.
+- Two options: `seasons` and `tidy`, both on.
+
 ## 0.4.0
 
 ### New

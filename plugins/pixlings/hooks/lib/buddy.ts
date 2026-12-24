@@ -84,21 +84,13 @@ export const speciesNamed = (word: string): Species | null => {
   return SPECIES.find(s => s.id === w || s.name.toLowerCase() === w) ?? null
 }
 
-/** The December Buddies whose looks a pixling has a body for (its species), or has none for (null). */
-const WINTER: Readonly<Record<string, string | null>> = {
-  'snow goose': 'goose',
-  'snowy owl': 'owl',
-  'arctic fox': null,
-  'snow globe': null,
-  snowman: null,
-  husky: null,
-  yeti: null,
-}
+/** What `/buddy` calls a species that goes by another name here. */
+const ALSO: Readonly<Record<string, string>> = { 'snow goose': 'goose' }
 
 /** Claude Code's own Buddy is out from December 15, 2026 through January 3, 2027 (UTC). */
 export const isBuddySeason = (now: number): boolean => now >= Date.UTC(2026, 11, 15) && now < Date.UTC(2027, 0, 4)
 
-export type AdoptWords = { species: Species | null; name: string | null; noBodyFor: string | null }
+export type AdoptWords = { species: Species | null; name: string | null }
 
 /**
  * What was typed after `adopt`: a species, a name, or both in that order ("snow goose Thruppence").
@@ -107,17 +99,12 @@ export type AdoptWords = { species: Species | null; name: string | null; noBodyF
 export const adoptWords = (arg: string): AdoptWords => {
   const words = arg.trim().split(/\s+/).filter(Boolean)
   for (const n of [2, 1]) {
-    const first = words.slice(0, n).join(' ').toLowerCase()
     if (words.length < n) continue
-    const rest = cleanName(words.slice(n).join(' ')) || null
-    if (Object.hasOwn(WINTER, first)) {
-      const id = WINTER[first]
-      return { species: id ? speciesNamed(id) : null, name: rest, noBodyFor: id ? null : first }
-    }
-    const species = speciesNamed(first)
-    if (species) return { species, name: rest, noBodyFor: null }
+    const first = words.slice(0, n).join(' ').toLowerCase()
+    const species = speciesNamed(Object.hasOwn(ALSO, first) ? (ALSO[first] ?? first) : first)
+    if (species) return { species, name: cleanName(words.slice(n).join(' ')) || null }
   }
-  return { species: null, name: cleanName(words.join(' ')) || null, noBodyFor: null }
+  return { species: null, name: cleanName(words.join(' ')) || null }
 }
 
 /** Where Claude Code keeps which seasonal Buddies were hatched, beside the config's own folder. */

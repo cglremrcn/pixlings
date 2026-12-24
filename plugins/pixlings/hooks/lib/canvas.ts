@@ -30,7 +30,7 @@ export type Mood =
 
 export type Icon = 'read' | 'edit' | 'bash' | 'web' | 'agent' | 'test'
 
-export type Hat = 'sprout' | 'shroom' | 'party' | 'crown' | 'halo' | 'wizard'
+export type Hat = 'sprout' | 'shroom' | 'party' | 'crown' | 'halo' | 'wizard' | 'beanie' | 'santa'
 
 export type Face = 'shades'
 
@@ -59,6 +59,10 @@ export type FrameInput = {
   readonly squishT?: number | null
   /** Milliseconds since a compaction ended, springing back up; null or absent when none did. */
   readonly reliefT?: number | null
+  /** How far the day's snowman is (season.ts `snowStage`), on a strip right of the canvas `width`. */
+  readonly snow?: number
+  /** Milliseconds into New Year's fireworks; null or absent when there are none. */
+  readonly fireworksT?: number | null
   /** Subagents' minis, on a strip of their own right of the canvas `width`. */
   readonly squad?: readonly MiniView[]
   /** Minis past the strip's cap, counted as "+N" at its end. */
@@ -298,6 +302,16 @@ const HATS: Readonly<Record<Hat, Gear>> = {
     colors: { P: 0x7b4dff, Y: 0xffe14d, B: 0x4a2fb8 },
     lift: 5,
   },
+  beanie: {
+    rows: ['...WW...', '...WW...', '..TDTD..', '.TDTDTD.', 'CCCCCCCC', 'EEEEEEEE'],
+    colors: { W: 0xfff6ec, T: 0x2fa7a0, D: 0x1f7f86, C: 0xfff0dc, E: 0xcfae84 },
+    lift: 4,
+  },
+  santa: {
+    rows: ['....RRR..', '...RRDDWW', '..RRRR.WW', '.RRRRRR..', 'WWWWWWWW.', 'VVVVVVVV.'],
+    colors: { R: 0xe23b45, D: 0xaf2433, W: 0xffffff, V: 0xa9b8d6 },
+    lift: 4,
+  },
 }
 
 const topRow = (s: Species): number => {
@@ -397,13 +411,12 @@ const drawZzz = (p: Pixels, ox: number, oy: number, s: Species, t: number): void
   const [hx, hy] = s.head
   const baseX = ox + hx + 4
   const baseY = oy + hy + 1
-  const cycle = 2600
-  for (let i = 0; i < 2; i++) {
-    const local = (t + i * (cycle / 2)) % cycle
-    const rise = Math.floor((local / cycle) * 6)
-    const color = local < cycle * 0.8 ? 0xcfe3ff : 0x7d93b8
-    stamp(p, baseX + Math.floor(rise / 2), baseY - rise, i === 0 ? Z_BIG : Z_SMALL, { '#': color })
-  }
+  // One at a time, small then big: two together ran into a blob.
+  const cycle = 1900
+  const local = t % cycle
+  const rise = Math.floor((local / cycle) * 6)
+  const color = local < cycle * 0.8 ? 0xcfe3ff : 0x7d93b8
+  stamp(p, baseX + 1 + Math.floor(rise / 2), baseY - rise, step(t, cycle) % 2 === 0 ? Z_SMALL : Z_BIG, { '#': color })
 }
 
 const drawSparkles = (p: Pixels, ox: number, t: number, colors: readonly number[]): void => {
@@ -457,7 +470,8 @@ const drawRain = (p: Pixels, ox: number, s: Species, t: number): void => {
 const drawBang = (p: Pixels, ox: number, oy: number, s: Species, t: number, color: number): void => {
   if (step(t, 260) % 4 === 3) return
   const [hx, hy] = s.head
-  stamp(p, ox + hx + 6, Math.max(0, oy + hy - 2), BANG, { '#': color })
+  // Clear of an ear or a horn, and never off the canvas.
+  stamp(p, Math.min(p.w - 2, ox + hx + 8), Math.max(0, oy + hy - 2), BANG, { '#': color })
 }
 
 const drawSweat = (p: Pixels, ox: number, oy: number, s: Species, t: number): void => {
@@ -753,13 +767,108 @@ export const renderMini = (m: MiniView): Pixels => {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Winter: the snowman the day's commits build, and New Year's fireworks
+
+const SNOW_W = 11
+
+/** Columns the snowman's strip takes: nothing before the day's first commit. */
+export const snowWidth = (stage: number): number => (stage > 0 ? SNOW_W + 1 : 0)
+
+const SNOW_COLORS: Readonly<Record<string, number>> = {
+  K: 0x5d6f92, W: 0xf1f6ff, L: 0xffffff, S: 0xbfd0ea, O: 0xff9a3c, B: 0x2b2f3f, T: 0x8a5a34, R: 0xe5484d, D: 0xac2b3a, H: 0x3a3f58, h: 0x555c7c,
+}
+
+const SNOW_BALL = ['KLLWWWWWWSK', 'KLWWWWWWWSK', 'KWWWWWWWSSK', 'KSWWWWWSSSK', '.KKKKKKKKK.']
+
+/** The snowman at each stage, by its commits: a drift, a snowball, a big one, a head, a face, a hat. */
+const SNOW_ART: readonly (readonly string[])[] = [
+  ['...KKK.....', '.KKLWWKKK..', 'KWWWWWWWSKK'],
+  ['...KKKKK...', '..KLLWWSK..', '..KLWWWSK..', '..KWWWSSK..', '..KSWSSSK..', '...KKKKK...'],
+  ['..KKKKKKK..', '.KLLWWWWSK.', ...SNOW_BALL],
+  ['...KKKKK...', '..KLLWWSK..', '..KLWWWSK..', '..KWWWSSK..', '.KKKKKKKKK.', ...SNOW_BALL],
+  ['...KKKKK...', '..KLLWWSK..', '..KBWWBSK..', 'T.KWOOWSK.T', '.TKKKKKKKT.', 'KLLWWBWWWSK', 'KLWWWWWWWSK', 'KWWWWBWWSSK', 'KSWWWWWSSSK', '.KKKKKKKKK.'],
+  ['...HHHHH...', '...HhHHH...', '...RRRRR...', '.HHHHHHHHH.', '..KLLWWSK..', '..KBWWBSK..', 'T.KWOOWSK.T', '.TRRRRRRDT.', 'KLLWWWRDWSK', 'KLWWWBRDWSK', 'KWWWWWWWSSK', 'KSWWWBWSSSK', '.KKKKKKKKK.'],
+]
+
+const drawSnowman = (p: Pixels, x0: number, stage: number): void => {
+  const rows = SNOW_ART[Math.min(stage, SNOW_ART.length) - 1] ?? []
+  stamp(p, x0 + 1, p.h - rows.length, rows, SNOW_COLORS)
+}
+
+/** A color part of the way to the dark. */
+const dimmed = (color: number, by: number): number =>
+  (Math.round(((color >> 16) & 255) * by) << 16) | (Math.round(((color >> 8) & 255) * by) << 8) | Math.round((color & 255) * by)
+
+const BURSTS = [0xffd23f, 0xff5fa2, 0x5ad1ff, 0x8ee08a, 0xc77dff] as const
+const BURST_MS = 1700
+const RISE_MS = 520
+/** Columns a burst takes on either side of its middle. */
+const REACH = 6
+/** The eight ways a burst's sparks fly, by columns and rows a step. */
+const RAYS: readonly Point[] = [
+  [1, 0],
+  [0.72, 0.72],
+  [0, 1],
+  [-0.72, 0.72],
+  [-1, 0],
+  [-0.72, -0.72],
+  [0, -1],
+  [0.72, -0.72],
+]
+
+/**
+ * New Year's rockets: each climbs on a tail, flashes, and opens into eight sparks that stretch,
+ * slow, droop and go out from the middle. One on either side of the pixling, out of step.
+ */
+const drawFireworks = (p: Pixels, t: number, spriteX: number): void => {
+  const sides = [
+    { from: REACH, to: spriteX - 3, late: 0 },
+    { from: spriteX + 18, to: p.w - 1 - REACH, late: 850 },
+  ].filter(s => s.to >= s.from)
+  // With no room beside it they open over its shoulders.
+  const spots = sides.length > 0 ? sides : [{ from: REACH, to: p.w - 1 - REACH, late: 0 }]
+  spots.forEach((spot, lane) => {
+    const at = t - spot.late
+    if (at < 0) return
+    const n = step(at, BURST_MS)
+    const age = at % BURST_MS
+    const x = Math.round(spot.from + (spot.to - spot.from) * hash(n * 7 + lane * 31))
+    const y = 5 + Math.floor(hash(n * 13 + lane * 17) * 3)
+    const color = pick(BURSTS, n * 2 + lane)
+    if (age < RISE_MS) {
+      const ry = Math.round(p.h - 1 - (p.h - 1 - y) * (age / RISE_MS) ** 0.7)
+      put(p, x, ry, 0xfff6d6)
+      put(p, x, ry + 1, 0xffb35a)
+      put(p, x, ry + 2, 0x8a5030)
+      return
+    }
+    const open = (age - RISE_MS) / (BURST_MS - RISE_MS)
+    if (open < 0.12) {
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) put(p, x + dx, y + dy, WHITE)
+      return
+    }
+    const reach = 1.5 + 4 * Math.sqrt(open)
+    const tail = open < 0.45 ? 2 : open < 0.75 ? 1 : 0
+    const droop = Math.round(open * open * 2.4)
+    // Going out, every spark dims together rather than leaving a few behind.
+    const glow = open < 0.7 ? 1 : 1 - (open - 0.7) * 2.6
+    RAYS.forEach(([dx, dy]) => {
+      for (let back = tail; back >= 0; back--) {
+        const r = reach - back
+        put(p, Math.round(x + dx * r), Math.round(y + dy * r) + droop, back === 0 && open < 0.7 ? 0xfff6d6 : dimmed(color, glow))
+      }
+    })
+  })
+}
+
+// ---------------------------------------------------------------------------------------------
 // Body
 
 const drawBody = (p: Pixels, s: Species, ox: number, oy: number, palette: Readonly<Record<string, number>>, t: number): void => {
-  const beat = step(t, 320) % 2
+  const beat = step(t, 320)
   s.art.forEach((row, y) => {
     const wiggle = s.wiggle?.find(w => w.row === y)
-    const line = wiggle ? (pick(wiggle.frames, beat) ?? row) : row
+    const line = wiggle ? pick(wiggle.frames, beat) : row
     for (let x = 0; x < line.length; x++) {
       const ch = line[x] ?? '.'
       const color = palette[ch]
@@ -852,7 +961,9 @@ export const renderFrame = (input: FrameInput): Pixels => {
   const width = input.width ?? CANVAS_W
   const squad = input.squad ?? []
   const hidden = input.hidden ?? 0
-  const p = blank(width + squadWidth(squad.length, hidden), layout.h)
+  const snow = input.snow ?? 0
+  const strip = width + snowWidth(snow)
+  const p = blank(strip + squadWidth(squad.length, hidden), layout.h)
   const spriteX = input.x ?? SPRITE_X
   const palette = input.isShiny ? s.shiny : s.palette
   const squishT = input.squishT ?? null
@@ -872,8 +983,10 @@ export const renderFrame = (input: FrameInput): Pixels => {
   const eyeColor = (input.isShiny && s.shinyEyeColor) || s.eyeColor
   const body = eyeColor === s.eyeColor ? s : { ...s, eyeColor }
 
+  if (input.fireworksT != null) drawFireworks(p, input.fireworksT, spriteX)
+  if (snow > 0) drawSnowman(p, width, snow)
   if (!isScaled && mood === 'sad') drawRain(p, spriteX, s, t)
-  if (!isScaled && mood === 'celebrate') drawConfetti(p, t)
+  if (!isScaled && mood === 'celebrate' && input.fireworksT == null) drawConfetti(p, t)
 
   const layer = isScaled ? blank(p.w, p.h) : p
   drawBody(layer, s, ox, oy, palette, t)
@@ -913,7 +1026,7 @@ export const renderFrame = (input: FrameInput): Pixels => {
       drawStrain(p, body, ox, oy, map)
       drawPress(p, cx, topOf(p))
     }
-    if (squad.length > 0 || hidden > 0) drawSquad(p, width, squad, hidden)
+    if (squad.length > 0 || hidden > 0) drawSquad(p, strip, squad, hidden)
     return p
   }
 
@@ -922,7 +1035,7 @@ export const renderFrame = (input: FrameInput): Pixels => {
       drawZzz(p, ox, oy, s, t)
       break
     case 'celebrate':
-      drawSparkles(p, ox, t, [0xffe14d, 0xffffff, 0x5ad1ff])
+      if (input.fireworksT == null) drawSparkles(p, ox, t, [0xffe14d, 0xffffff, 0x5ad1ff])
       break
     case 'happy':
       drawSparkles(p, ox, t + 300, [0xffe14d])
@@ -952,7 +1065,7 @@ export const renderFrame = (input: FrameInput): Pixels => {
   if (input.isShiny && step(t, 1700) % 3 === 0) {
     put(p, ox - 2, oy + 1 + (step(t, 200) % 2), 0xfff6a8)
   }
-  if (squad.length > 0 || hidden > 0) drawSquad(p, width, squad, hidden)
+  if (squad.length > 0 || hidden > 0) drawSquad(p, strip, squad, hidden)
   return p
 }
 

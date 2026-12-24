@@ -663,3 +663,115 @@ describe('merge on save', () => {
     expect(isUnreadable('garbage')).toBe(true)
   })
 })
+
+describe('the seasons', () => {
+  const COMMITTED = {
+    result: { stdout: '[main 1a2b3c4] Add x', stderr: '', interrupted: false, gitOperation: { commit: { sha: '1a2b3c4' } } },
+    text: '[main 1a2b3c4] Add x',
+  }
+  const NOON_OF = (month: number, day: number): number => new Date(2026, month - 1, day, 12).getTime()
+
+  const commitAll = async ($: Engine, clock: { advance: (ms: number) => Promise<void> }, n: number): Promise<void> => {
+    for (let i = 0; i < n; i++) {
+      await $.tool.call({ tool: 'Bash', tool_use_id: `c${i}`, command: `git commit -m "Add ${i}"` } as never)
+      await clock.advance(6000)
+    }
+  }
+
+  test('in winter the day’s commits build a snowman beside it, finished with a word at eight', { timeoutMs: LONG }, async ($, on) => {
+    const { clock } = host(on, DUCK, NOON_OF(12, 24))
+    usage(on, [])
+    on('tool.call', () => COMMITTED as never)
+    await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+    await clock.advance(10_000)
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    const columns = async (): Promise<number> => Number((await ui.find({ type: 'Raster' }))?.props?.['columns'])
+    const bare = await columns()
+    await commitAll($, clock, 7)
+    expect(await columns()).toBe(bare)
+    expect(await ui.find({ type: 'Text', text: /hat|scarf/ })).toBeUndefined()
+    await $.tool.call({ tool: 'Bash', tool_use_id: 'last', command: 'git commit -m "Add hat"' } as never)
+    await clock.advance(100)
+    expect(await ui.find({ type: 'Text', text: /hat!|scarf now/ })).toBeDefined()
+  })
+
+  test('in July, or with seasons off, there is none', { options: { roam: false }, timeoutMs: LONG }, async ($, on) => {
+    const { clock } = host(on, DUCK, NOON_OF(7, 1))
+    usage(on, [])
+    on('tool.call', () => COMMITTED as never)
+    await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+    await clock.advance(10_000)
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    const before = (await ui.find({ type: 'Raster' }))?.props?.['columns']
+    await commitAll($, clock, 8)
+    expect((await ui.find({ type: 'Raster' }))?.props?.['columns']).toBe(before)
+    expect(await ui.find({ type: 'Text', text: /hat!|scarf now/ })).toBeUndefined()
+  })
+
+  test('without room to walk, the first winter commit makes room for the snow', { options: { roam: false }, timeoutMs: LONG }, async ($, on) => {
+    const { clock } = host(on, DUCK, NOON_OF(1, 10))
+    usage(on, [])
+    on('tool.call', () => COMMITTED as never)
+    await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+    await clock.advance(10_000)
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    const before = Number((await ui.find({ type: 'Raster' }))?.props?.['columns'])
+    await commitAll($, clock, 1)
+    expect(Number((await ui.find({ type: 'Raster' }))?.props?.['columns'])).toBe(before + 12)
+  })
+
+  test('midnight on December 31 sets off fireworks, once', { timeoutMs: LONG }, async ($, on) => {
+    const { clock, db } = host(on, DUCK, new Date(2026, 11, 31, 23, 59, 40).getTime())
+    usage(on, [])
+    await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+    await clock.advance(10_000)
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    expect(db.get('newYear')).toBeUndefined()
+    await clock.advance(12_000)
+    expect(db.get('newYear')).toBe(2027)
+    expect(await ui.find({ type: 'Text', text: /2027/ })).toBeDefined()
+    // Later that day, in this session or the next one, it is an ordinary day.
+    await clock.advance(60_000)
+    expect(await ui.find({ type: 'Text', text: /2027/ })).toBeUndefined()
+  })
+
+  test('a year already seen in is not greeted again', async ($, on) => {
+    const { clock, db } = host(on, DUCK, new Date(2027, 0, 1, 9).getTime())
+    db.set('newYear', 2027)
+    usage(on, [])
+    await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+    await clock.advance(10_000)
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    expect(await ui.find({ type: 'Text', text: /2027/ })).toBeUndefined()
+  })
+})
+
+describe('leftovers', () => {
+  test('a container still up after ten minutes is mentioned once, listed by tidy, and forgotten when removed', { plugins: [SLOW], timeoutMs: LONG }, async ($, on) => {
+    const { clock } = host(on, DUCK)
+    usage(on, [])
+    on('tool.call', () => ({ result: { stdout: 'ok', stderr: '', interrupted: false }, text: 'ok' }) as never)
+    await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+    await clock.advance(10_000)
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    const finish = async (): Promise<void> => {
+      await $.turn.complete({ answer: 'done', durationMs: 1000, isAborted: false, turnId: 't', reason: 'answer' })
+      await clock.advance(10)
+    }
+    const tidy = async (): Promise<string> => (await $.command.run({ command: 'pixling', args: 'tidy' } as never)).text ?? ''
+    expect(await tidy()).toContain('Nothing left behind')
+    await $.tool.call({ tool: 'Bash', tool_use_id: 'a', command: 'docker run -d --name pg-test postgres:17' } as never)
+    await finish()
+    expect(await ui.find({ type: 'Text', text: /pixling tidy/ })).toBeUndefined()
+    // With frames a minute apart the pixling reads the clock every tenth one.
+    await clock.advance(21 * MIN)
+    await finish()
+    expect(await ui.find({ type: 'Text', text: /the container pg-test.*\/pixling tidy/ })).toBeDefined()
+    expect(await tidy()).toMatch(/container pg-test .*docker rm -f pg-test/)
+    await clock.advance(2 * MIN)
+    await finish()
+    expect(await ui.find({ type: 'Text', text: /pixling tidy/ })).toBeUndefined()
+    await $.tool.call({ tool: 'Bash', tool_use_id: 'b', command: 'docker rm -f pg-test' } as never)
+    expect(await tidy()).toContain('Nothing left behind')
+  })
+})

@@ -15,6 +15,7 @@ A tiny pixel creature that lives above your Claude Code prompt and keeps an eye 
 - **It brings a squad.** Every subagent Claude starts gets a little helper beside your pixling, carrying that agent's tools. When an agent finishes, its helper jumps for joy and goes.
 - **Sound and notifications on every OS.** It calls you when Claude needs permission or finishes a long turn, with a chiptune ping and a desktop notification. The Mods sound API only plays on macOS, so Pixlings brings its own players for Windows and Linux.
 - **It yelps before risky commands run.** `rm -rf`, `git push --force`, `git reset --hard`, `DROP TABLE`, `curl … | sh` and friends, read the way a shell reads them: `grep "DROP TABLE"` or a commit message that mentions `rm -rf` won't set it off.
+- **It remembers what Claude left running.** When Claude finishes and a container, Compose stack or worktree it started is still up ten minutes later, your pixling says so, once. `/pixling tidy` lists them with the command that takes each one down. For everything your sessions ever left, there is [who-left-this](https://github.com/cglremrcn/who-left-this).
 - **It hears everything.** Every "You're absolutely right" gets an eye roll and goes on the tally.
 
 ## Install
@@ -30,9 +31,9 @@ Start a new Claude Code session and an egg hatches. Every setting has a default,
 
 ## Meet yours
 
-<p align="center"><img src="docs/media/roster.gif" width="100%" alt="The fifteen species: blip, duck, cat, snail, rabbit, robot, cactus, capybara, penguin, owl, axolotl, turtle, ghost, goose and dragon"></p>
+<p align="center"><img src="docs/media/roster.gif" width="100%" alt="The twenty-one species: blip, duck, cat, snail, rabbit, robot, cactus, capybara, penguin, owl, axolotl, turtle, ghost, goose, dragon, and the winter ones: snowman, husky, arctic fox, snowy owl, snow globe and yeti"></p>
 
-Fifteen species in five rarities, from the five commons (half of all eggs) to a legendary dragon (1.5%). One egg in 64 hatches shiny. Each one hatches with a personality of its own, and an adopted Buddy keeps the one it had.
+Twenty-one species in five rarities, from the five commons (half of all eggs) to a legendary dragon (1.5%). One egg in 64 hatches shiny. Each one hatches with a personality of its own, and an adopted Buddy keeps the one it had. Six of them, from the snowman to the yeti, hatch only from December through February, and stay all year once you have one.
 
 <p align="center">
   <img src="docs/media/hatch.gif" width="32%" alt="An egg wobbles, cracks and flashes gold, and a legendary dragon hatches">
@@ -48,6 +49,19 @@ Turning a failing test suite green counts as squashing a bug. While Claude works
 It levels up as you work, and unlocks things to wear:
 
 <p align="center"><img src="docs/media/gear.gif" width="100%" alt="Hats unlocked by level: a sprout at 2, a mushroom cap at 4, sunglasses at 6, a party hat at 9, a crown at 12, a halo at 18, a wizard hat at 25"></p>
+
+A bobble hat and a Santa hat are there from level 1, for everyone: `/pixling wear beanie`, `/pixling wear santa`.
+
+## Winter
+
+<p align="center">
+  <img src="docs/media/snowman.gif" width="48%" alt="An arctic fox in a bobble hat. With every commit the pile of snow beside it grows: a drift, a snowball, two, a face with a carrot, and at the eighth commit a top hat and a red scarf, and the fox jumps for joy.">
+  <img src="docs/media/newyear.gif" width="48%" alt="A penguin in a party hat jumping while rockets climb on either side of it and open into rings of sparks">
+</p>
+
+From December through February, the day's commits build a snowman beside your pixling. Eight finish him, hat and scarf included. By morning he has melted, and you start again.
+
+Be in Claude Code when the year turns and it sets off fireworks. If you were at a party instead, it waits for you on January 1. Turn both off with the `seasons` option.
 
 ## Where it lives
 
@@ -91,6 +105,7 @@ It counts the days in a row you show up, and the first session of the day opens 
 | `/pixling` | Its card: stats, personality, badges, what it has heard, the cache |
 | `/pixling adopt [species]` | Bring back your old `/buddy`: its name, personality and days together. Give a species to change its body too. |
 | `/pixling adopt <species> <name>` | Take in your December buddy, by the name `/buddy` shows. Leave the species out to keep your pixling's body. |
+| `/pixling tidy` | Containers, stacks and worktrees this session started and left up, each with the command that removes it. It runs nothing. |
 | `/pixling room` | Open its room: stats, the dex garden, the badge shelf |
 | `/pixling share` | Save a trading card and copy a post to go with it |
 | `/pixling badges` | Every badge, earned or not, with progress |
@@ -120,6 +135,8 @@ All in `/config`, under Pixlings.
 | `cacheGuard` | Ask before a `/model` switch throws away a warm cache that costs real money to write again | on |
 | `cacheTtl` | `auto`, `5m`, `1h` | `auto` |
 | `roam` | Walk around when Claude is idle | on |
+| `seasons` | The snowman in winter and the New Year's fireworks | on |
+| `tidy` | Mention, once, what Claude started and left up | on |
 | `heckle` | A faint eye roll and running count under Claude's "You're absolutely right" | off |
 
 ## Questions

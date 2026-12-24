@@ -142,7 +142,8 @@ export const renderCard = (px: Pixling, now: number, t = 600): Pixels => {
   const kind: Span[] = [
     [`LV ${level}`, accent],
     [' · ', FAINT],
-    ...(px.isShiny ? ([['✦ SHINY ', GOLD]] as Span[]) : []),
+    // Beside a long species name only the star fits.
+    ...(px.isShiny ? ([[species.name.length > 8 ? '✦ ' : '✦ SHINY ', GOLD]] as Span[]) : []),
     [species.name.toUpperCase(), DIM],
   ]
   printSpans(p, col, 36, kind)
